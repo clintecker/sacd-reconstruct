@@ -9,7 +9,7 @@ original=$1
 mkdir -p "$repo/out/verify"
 
 dd if="$original" of="$repo/out/verify/original.ko" bs=1 skip=192476 count=97805 2>/dev/null
-KO=/src/out/verify/original.ko "$here/build.sh" > "$repo/out/verify/build.log" 2>&1 ||
+KO=/src/out/verify/original.ko PARITY=1 "$here/build.sh" > "$repo/out/verify/build.log" 2>&1 ||
     { tail -n 40 "$repo/out/verify/build.log"; exit 1; }
 cp "$repo/out/sacd_extract" "$repo/out/verify/sacd_extract_160"
 "$here/build.sh" > /dev/null

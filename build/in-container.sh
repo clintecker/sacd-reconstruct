@@ -2,7 +2,8 @@
 # Runs inside the build image with the repository mounted at /src.
 # Builds the module for each kernel into /src/out/modules, and the daemon,
 # with the 2.6.35 ARMv6 module embedded, into /src/out/sacd_extract.
-# KO=<file> embeds that module instead of the one built here.
+# KO=<file> embeds that module instead of the one built here; PARITY=1
+# builds the daemon without the corrections, for comparison.
 set -eu
 work=/tmp/work
 out=/src/out
@@ -32,7 +33,7 @@ build_module 3.10.26 "3.10.26 SMP preempt mod_unload ARMv7 "
 cd /root/sacd-ripper/libs
 make clean > /dev/null
 cp "${KO:-$out/modules/sacd_read-armv6.ko}" sacd_read.ko
-make CROSS=arm-none-linux-gnueabi- SYSROOT=/opt/sacd/sysroot > $out/daemon.log 2>&1 ||
+make CROSS=arm-none-linux-gnueabi- SYSROOT=/opt/sacd/sysroot PARITY="${PARITY:-}" > $out/daemon.log 2>&1 ||
     { tail -n 40 $out/daemon.log; exit 1; }
 file sacd_extract_160 | grep -q 'ELF 32-bit LSB executable, ARM' || { file sacd_extract_160; exit 1; }
 cp sacd_extract_160 $out/sacd_extract

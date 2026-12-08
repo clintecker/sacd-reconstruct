@@ -100,6 +100,100 @@ shows where the time goes. The player's one processor core then spends
 about half of it decrypting and a third sending, so reading ahead while
 sending does not help it.
 
+### The takeover
+
+The takeover turns the player itself into a ripping machine, its interface
+replaced by the daemon's own:
+
+- the TV shows the disc's album, artist and size, then the progress of a rip;
+- the remote and the player's buttons drive it: PLAY rips the disc to the USB
+  stick, EJECT opens the tray, STOP ends a rip, POWER switches off;
+- a web page at the player's address shows the same and has the same
+  buttons, and downloads the disc image as an ISO, with no program to install;
+- `sacd_extract` over the network works as before.
+
+A section of `players.conf` saying `takeover on` turns it on; it is on for the
+Sony BDP-S390. Once its servers
+listen, the daemon stops `bdpprog`, the player's own program, and the
+`bdpdrv` thread that would reset the player once `bdpprog` stops answering,
+then shows its own screen asking for a disc and opens the tray. Rips are
+refused until then, as reading the disc while `bdpprog` runs hangs the player.
+
+The remote, and the buttons of the player, then work as follows:
+
+| Key | Tray open | Disc loaded | Rip running |
+|---|---|---|---|
+| PLAY | closes the tray | rips the disc to the stick | |
+| EJECT | closes the tray | opens the tray | |
+| STOP | | | ends the rip, over the network or to the stick |
+| POWER | powers the player off | powers the player off | ends the rip, then powers the player off |
+
+Once the tray closes, the screen shows the album, the artist and the size of
+the disc, then the progress of a rip, over the network or to the stick; only
+one runs at a time. A rip to the stick is written to `SACD/<album>.iso` next
+to the `AutoScript` folder, in parts of at most 4 GiB (`<album>.iso.000`,
+`.001`…, which `cat` joins) when the disc does not fit in one FAT32 file; it
+is refused when the stick lacks the space. To power off, the daemon gives the
+player back to `bdpprog` and passes it the POWER key.
+
+The takeover does not need the player's Quick Start setting. With Quick
+Start off, POWER switches the player off and the next power on starts the
+takeover again; with it on, POWER only puts the player in standby, where the
+stick is not read again, and the takeover comes back only after the mains
+are unplugged.
+
+The screen shows the address of a web page, `http://<player>/` (port 8080
+if 80 is taken), in its lower left corner, the kernel release, which names
+the section of `players.conf` that applies, in the middle, and the daemon's
+version in the lower right. The page shows the same text and progress, the
+remote's keys that act at the moment as buttons, and a link that downloads
+the disc image as a rip over the network would produce it,
+`http://<player>/disc.iso`. The download carries its length, so a client can
+tell a cut download from a complete one; STOP or POWER ends it as any rip.
+
+| | TV | Web page |
+|---|---|---|
+| Tray open | ![](../docs/bdp-s390/screenshots/tray-open.png) | ![](../docs/bdp-s390/screenshots/web-tray-open.png) |
+| Disc loaded | ![](../docs/bdp-s390/screenshots/waiting.png) | ![](../docs/bdp-s390/screenshots/web-waiting.png) |
+| Rip over the network | ![](../docs/bdp-s390/screenshots/ripping.png) | ![](../docs/bdp-s390/screenshots/web-ripping.png) |
+| Rip to the stick | ![](../docs/bdp-s390/screenshots/ripping-stick.png) | ![](../docs/bdp-s390/screenshots/web-ripping-stick.png) |
+| Error | ![](../docs/bdp-s390/screenshots/error.png) | |
+
+The TV screenshots are read from the player's memory, as the screen shows
+them; the error screen is drawn by the same code on another computer, and the
+rip to the stick ran with a build limited to the first 307 MB of the disc.
+
+What was found about the BDP-S390 to make this work, and how, is in
+[docs/bdp-s390](../docs/bdp-s390/README.md).
+
+### Trying the takeover on another player
+
+1. Without the takeover, check that the player rips over the network, and
+   read its kernel release, machine and model code, and the section chosen,
+   in `AutoScript/info.txt` on the stick, or with
+   `echo info | nc <player> 2003`.
+2. In the `players.conf` of the stick, add a section for that model,
+   `[<kernel> <machine> <model>]`, copying the lines of the section chosen
+   and adding `takeover on` and `commands on`.
+3. Start the player again and read `info` or `info.txt`: each step of the
+   takeover adds a line starting with `takeover:`. Where they stop shows what
+   fails.
+
+| Line | What it means |
+|---|---|
+| `takeover: bdpprog <pid> frozen` | the player's program is stopped; without this line it was not found, and reading the disc may hang the player |
+| `takeover: monitor off: …` | the module turned off the check that resets the player |
+| `takeover: /dev/mem: …` | the screen memory could not be mapped |
+| `takeover: region <n>, list <m>` | the display accepted the daemon's screen; a negative number means it did not, and the player gets its interface back |
+| `takeover: ready after <n> s` | the screen is drawn, the tray opened and the web page served |
+
+The takeover relies on what [docs/bdp-s390](../docs/bdp-s390/README.md)
+describes: a program named `bdpprog`, the `drv.osd`, `drv.ir` and
+`drv.sacd.tray` firmware commands, the key codes, and the screen memory at
+`0x0e688000`. That address is fixed: on a player where it holds something
+else, the daemon writes over it, and unplugging the mains starts the player
+afresh. With `commands on`, `exec` and `run` try the commands by hand first.
+
 ## Corrections to the original behaviour
 
 The daemon corrects a few things the original gets wrong. `make PARITY=1` in
